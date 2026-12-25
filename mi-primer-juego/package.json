@@ -1,9 +1,9 @@
 {
-  "name": "cima-jump-king",
-  "version": "1.0.0",
+  "name": "hasta-la-luna",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
-  "description": "Cinco zonas de salto de precisión con Phaser 3",
+  "description": "Ascenso retro de precisión: cadete de entrenamiento y astronauta en un mundo procedural de rutas múltiples",
   "scripts": {
     "start": "python3 -m http.server 8080",
     "test": "node --test tests/*.test.js",
