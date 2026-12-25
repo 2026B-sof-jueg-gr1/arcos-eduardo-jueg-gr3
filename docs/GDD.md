@@ -2,8 +2,10 @@
 
 <img src="../mi-primer-juego/assets/moon.svg" width="64" height="64" alt="Luna y corazón" />
 
-# HASTA LA LUNA
+# To the moon
 ## Game Design Document (GDD) · v1.0
+
+> Documento histórico del diseño inicial. La [guía de la versión 5](../README.md#tu-misión) recoge la campaña de acceso directo, la generación de tramos con cruces, cartas, escudos, drones y música. Las tablas siguientes describen el prototipo anterior.
 
 *Una promesa. Un astronauta. Ningún salto de vuelta.*
 
@@ -16,13 +18,13 @@
 ## 1. Portada y Ficha Técnica (High Concept)
 
 ### Elevator Pitch
-> **Hasta la Luna** es un juego de plataformas de precisión en pixel art donde un astronauta sin cohete asciende desde la Tierra hasta la Luna cargando y soltando saltos que no puede corregir en el aire. Cada caída enseña algo; cada ascenso cumple la promesa de reencontrarse con quien dejó una luz encendida.
+> **To the moon** es un juego de plataformas de precisión en pixel art donde un astronauta sin cohete asciende desde la Tierra hasta la Luna cargando y soltando saltos que no puede corregir en el aire. Cada caída enseña algo; cada ascenso cumple la promesa de reencontrarse con quien dejó una luz encendida.
 
 ### Ficha técnica
 
 | Campo | Detalle |
 | --- | --- |
-| **Título** | Hasta la Luna (nombre interno del proyecto: *CIMA*) |
+| **Título** | To the moon (nombre interno del proyecto: *CIMA*) |
 | **Género** | Plataformas 2D de precisión / "ascenso" (*precision climber*), con campaña procedural |
 | **Plataforma objetivo** | Navegador web (HTML5, escritorio y móvil con controles táctiles). Publicado en GitHub Pages; empaquetado para itch.io preparado, pero **aún no publicado** |
 | **Público objetivo** | Jugadores de 7+ años con paciencia y gusto por retos de habilidad (fans de *Jump King*, *Getting Over It*, *Celeste*). Autoevaluación educativa: ESRB E / PEGI 7 (no es una clasificación oficial) |

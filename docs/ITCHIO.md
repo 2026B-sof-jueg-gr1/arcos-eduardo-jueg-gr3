@@ -1,4 +1,4 @@
-# Un hogar para Hasta la Luna
+# Un hogar para To the moon
 ## Elección informada
 
 | Plataforma | Encaje con este juego | Decisión |
@@ -17,8 +17,8 @@ No hay cuenta ni página de itch.io creada o verificada en esta sesión. El titu
 
 **Bio:** Hacemos pequeños mundos para grandes promesas. Juegos de navegador donde observar, experimentar y volver a intentarlo es parte de la aventura.
 
-**Título:** Hasta la Luna  
-**Slug sugerido:** hasta-la-luna  
+**Título:** To the moon<br>
+**Slug sugerido:** to-the-moon<br>
 **Tipo:** HTML Game  
 **Estado de desarrollo:** In development  
 **Género:** Platformer  
@@ -29,11 +29,11 @@ No hay cuenta ni página de itch.io creada o verificada en esta sesión. El titu
 ### Descripción del juego
 Un cadete sin cohete debe convertir cada salto en una pequeña hipótesis para cruzar bosques y estaciones orbitales y reunirse con quien dejó una luz encendida en la Luna.
 
-- Entrena con 25 saltos antes de equipar el traje espacial.
-- Elige entre dos rutas de 120 ascensos, con mundos reproducibles por semilla.
+- Entra en la expedición o practica 25 saltos con el cadete.
+- Busca atajos entre dos rutas de 120 ascensos y recupera cinco cartas de L.
 - Encuentra aves, viajeros, fogatas y robots en escenarios originales de pixel art.
 - Usa teclado o controles táctiles. Guarda el viaje en este navegador.
-- Sin daño, combate ni checkpoints: una caída puede devolverte a zonas anteriores.
+- Sin vidas ni checkpoints. Usa X para calmar a los drones y ↓ para bajar por las plataformas con luces.
 
 **Controles:** ← / → o A / D para dirección; mantener Espacio para cargar y soltar para saltar; Esc para pausa. En móvil, flechas y SALTAR.
 
@@ -55,7 +55,7 @@ En GitHub → repositorio → Settings → Secrets and variables → Actions:
 | Tipo | Nombre | Valor |
 | --- | --- | --- |
 | Variable | ITCHIO_USER | Usuario real de la cuenta, en minúsculas |
-| Variable | ITCHIO_GAME | Slug real del proyecto, por ejemplo hasta-la-luna |
+| Variable | ITCHIO_GAME | Slug real del proyecto, por ejemplo to-the-moon |
 | Secret | BUTLER_API_KEY | Clave de publicación de la cuenta itch.io; nunca se pega en código, issues, commits o chat |
 
 Obtener la clave siguiendo [la guía de autenticación de Butler](https://itch.io/docs/butler/login.html) y la [página de API keys](https://itch.io/user/settings/api-keys). Configurarla directamente en GitHub; no enviarla a esta conversación.
@@ -63,7 +63,7 @@ Obtener la clave siguiendo [la guía de autenticación de Butler](https://itch.i
 Después:
 1. Ejecutar Verify CIMA para main si el commit actual todavía no tiene una verificación correcta.
 2. El éxito inicia Publish itch.io automáticamente. También puede ejecutarse manualmente para main; el workflow verifica antes el resultado de Verify CIMA para ese commit.
-3. Revisar el artefacto `hasta-la-luna-html5` y el paso de Butler.
+3. Revisar el artefacto `to-the-moon-html5` y el paso de Butler.
 4. Tras el primer push, abrir Edit game en itch.io y marcar el archivo/canal `html5` como **This file will be played in the browser**. El nombre del canal por sí solo no activa esa opción.
 5. Probar juego y guardado en el iframe; después cambiar Draft a Public cuando el titular quiera abrir la ficha.
 6. Sustituir el estado pendiente de la landing y de la entrega por la URL que realmente devuelva itch.io.

@@ -15,7 +15,11 @@ game_files = [
     "index.html", "style.css", "src/loader.js", "src/game.js",
     "src/model.js", "src/environment.js", "src/sprites.js",
     "assets/vendor/phaser.min.js", "assets/vendor/PHASER-LICENSE.md",
-    "assets/moon.svg", "assets/retro-cover.png", "assets/retro-sprites.png",
+    "src/night.js", "src/terrain.js", "src/architecture.js", "src/rooms.js", "src/balance.json", "src/expedition.js",
+    "assets/luz.mp3",
+    "assets/vendor/pixelify-sans.woff2", "assets/vendor/silkscreen.woff2",
+    "assets/vendor/pixelify-sans-LICENSE.txt", "assets/vendor/silkscreen-LICENSE.txt",
+    "assets/moon.svg", "assets/retro-sprites.png",
     "assets/readme/bosque.png", "assets/readme/orbita.png",
 ]
 targets = [(name, ROOT / name, BASE + name) for name in game_files]

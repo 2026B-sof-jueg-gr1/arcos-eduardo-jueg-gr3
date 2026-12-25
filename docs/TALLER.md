@@ -1,5 +1,5 @@
 # El Alma, el Escaparate y la Fábrica Automática
-## Hasta la Luna · Evidencias del taller
+## To the moon · Evidencias del taller
 
 [Landing](https://a-perfectstranger.github.io/arcos-eduardo-jueg-gr3/) · [Juego](https://a-perfectstranger.github.io/arcos-eduardo-jueg-gr3/mi-primer-juego/) · [Créditos](../CREDITS.md)
 
