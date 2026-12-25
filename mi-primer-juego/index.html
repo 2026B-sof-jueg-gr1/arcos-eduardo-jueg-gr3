@@ -9,14 +9,14 @@
     <meta name="theme-color" content="#121d34" />
     <meta
       name="description"
-      content="Hasta la Luna: una aventura espacial de saltos de precisión. Entrena y recorre una campaña procedural."
+      content="To the moon: una aventura espacial de saltos de precisión. Entrena y recorre una campaña procedural."
     />
-    <title>Hasta la Luna · CIMA</title>
+    <title>To the moon · CIMA</title>
     <link rel="icon" href="./assets/moon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main class="play-area" aria-label="Hasta la Luna">
+    <main class="play-area" aria-label="To the moon">
       <div id="stage">
         <div
           id="game"
@@ -34,6 +34,7 @@
           </div>
         </div>
         <div id="mission-status">ENTRENAMIENTO · 25 SALTOS</div>
+        <div id="finds"></div>
         <div class="progress" aria-hidden="true">
           <i id="progress-fill"></i>
         </div>
@@ -62,6 +63,12 @@
               →
             </button>
           </div>
+          <div id="tools">
+            <button data-touch="drop" aria-label="Bajar">↓</button>
+            <button data-touch="pulse" id="pulse" aria-label="Pulso">
+              Pulso
+            </button>
+          </div>
           <button
             class="touch-jump"
             data-touch="jump"
@@ -70,39 +77,38 @@
             SALTAR
           </button>
         </div>
-        <div id="overlay" class="overlay">
+        <div id="overlay" class="overlay title">
           <div
             class="modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"
           >
-            <div class="mission-art" aria-hidden="true">
-              <img src="./assets/retro-cover.png" alt="" />
-            </div>
-            <span class="eyebrow">UNA PROMESA ENTRE ESTRELLAS</span>
-            <h1 id="modal-title">Hasta la Luna</h1>
-            <p id="modal-copy">Ella te espera al otro lado de las estrellas.</p>
-            <div id="mission-options">
-              <label for="seed"
-                >SEMILLA DE EXPEDICIÓN <span>opcional</span></label
-              ><input
-                id="seed"
-                maxlength="40"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="Una nueva historia al azar"
-              />
-              <p id="unlock-note"></p>
-            </div>
-            <button id="primary" class="primary">Entrenar</button>
+            <h1 id="modal-title">To the moon</h1>
+            <p id="modal-copy">«Guardé un sitio para ti en la Luna.» — L</p>
+            <details id="journal" hidden>
+              <summary>Cartas de L</summary>
+              <p id="letters"></p>
+            </details>
+            <button id="primary" class="primary">Jugar</button>
             <button id="secondary" class="secondary" hidden></button>
             <button id="training-choice" class="secondary" hidden>
-              Repetir entrenamiento
+              Entrenamiento
             </button>
             <button id="menu-choice" class="secondary" hidden>
               Menú principal
             </button>
+            <details id="mission-options" hidden>
+              <summary>Semilla de expedición</summary>
+              <input
+                id="seed"
+                maxlength="40"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Semilla de expedición"
+                placeholder="Aleatoria"
+              />
+            </details>
           </div>
         </div>
         <div id="toast" role="status" aria-live="polite"></div>

@@ -1,3 +1,5 @@
+import { paintNight } from "./night.js";
+import { Expedition } from "./expedition.js";
 import {
   WORLD,
   Astronaut,
@@ -9,21 +11,15 @@ import {
   readBest,
   writeBest,
   campaignBestKey,
-  readUnlock,
   writeUnlock,
 } from "./model.js";
 import { makeSprites, showSprite } from "./sprites.js";
-import { LivingWorld, paintTerrain } from "./environment.js";
+import { Terrain, STRIP } from "./terrain.js";
+import { LivingWorld } from "./environment.js";
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const input = { left: false, right: false, jump: false, jumpPressed: false };
-let scene,
-  audio,
-  soundOn = false,
-  unlocked = false;
-try {
-  unlocked = readUnlock(localStorage);
-} catch {}
+let scene, audio, soundOn;
 const store = {
   get(key) {
     try {
@@ -43,6 +39,29 @@ const store = {
     } catch {}
   },
 };
+const music = new Audio("./assets/luz.mp3");
+music.loop = true;
+music.volume = 0.45;
+soundOn = store.get("cima.sound") !== "off";
+function updateMusic() {
+  $("sound").textContent = soundOn ? "♫ Sonido" : "♫ Silencio";
+  $("sound").setAttribute("aria-pressed", String(soundOn));
+  $("sound").setAttribute(
+    "aria-label",
+    soundOn ? "Silenciar sonido" : "Activar sonido",
+  );
+  if (soundOn && scene?.state === "playing" && !document.hidden)
+    music.play().catch(() => {});
+  else music.pause();
+}
+function readJournal() {
+  try {
+    const found = JSON.parse(store.get("cima.letters.v5"));
+    return Array.isArray(found) ? found : [];
+  } catch {
+    return [];
+  }
+}
 function tone(freq, length = 0.07, type = "sine") {
   if (!soundOn) return;
   try {
@@ -72,6 +91,7 @@ function toast(message) {
 }
 function clearInput() {
   Object.keys(input).forEach((k) => (input[k] = false));
+  input.releaseDir = null;
   scene?.held?.clear();
   scene?.touchPointers?.clear();
   scene?.pilot?.cancelCharge();
@@ -81,7 +101,12 @@ function clearInput() {
 }
 function showModal(title, copy, primary, action, secondary, other) {
   clearInput();
+  updateMusic();
+  $("toast").classList.remove("show");
   $("overlay").hidden = false;
+  $("overlay").classList.toggle("title", scene.state === "ready");
+  $("overlay").classList.toggle("ending", scene.state === "won");
+  $("journal").hidden = true;
   $("modal-title").textContent = title;
   $("modal-copy").textContent = copy;
   $("primary").textContent = primary;
@@ -92,15 +117,39 @@ function showModal(title, copy, primary, action, secondary, other) {
   $("mission-options").hidden = true;
   $("training-choice").hidden = true;
   $("menu-choice").hidden = true;
-  requestAnimationFrame(() => $("primary").focus({ preventScroll: true }));
+  requestAnimationFrame(() => {
+    if (!$("overlay").hidden) $("primary").focus({ preventScroll: true });
+  });
 }
+const viewportWidth = () =>
+  Math.round(
+    Math.max(540, Math.min(WORLD.width, $("game").clientWidth * 1.28)),
+  );
 const viewportHeight = () =>
-  Math.round((WORLD.width * $("game").clientHeight) / $("game").clientWidth);
+  Math.round(
+    (viewportWidth() * $("game").clientHeight) / $("game").clientWidth,
+  );
 class Moonbound extends Phaser.Scene {
   constructor() {
     super("Moonbound");
   }
+  preload() {
+    this.load.json("balance", "./src/balance.json");
+  }
   create() {
+    const titleArt = document.createElement("canvas");
+    paintNight(titleArt);
+    $("overlay").style.setProperty(
+      "--cover",
+      "url(" + titleArt.toDataURL() + ")",
+    );
+    for (let i = 0; i < 5; i++) {
+      const plane = document.createElement("canvas");
+      paintNight(plane, i);
+      this.textures.addCanvas("road" + i, plane);
+    }
+    this.rules = this.cache.json.get("balance");
+    this.journal = readJournal();
     scene = this;
     this.state = "ready";
     this.held = new Set();
@@ -111,7 +160,7 @@ class Moonbound extends Phaser.Scene {
     this.highestZone = 0;
     makeSprites(this);
     this.sky = this.add.graphics().setScrollFactor(0).setDepth(-30);
-    this.terrain = this.add.graphics().setDepth(-2);
+    this.terrain = new Terrain(this);
     this.fx = this.add.graphics().setDepth(1);
     this.player = this.add
       .sprite(120, 3240, "pixel-cadet-idle")
@@ -137,6 +186,7 @@ class Moonbound extends Phaser.Scene {
         scene: this,
         input,
         WORLD,
+        music,
         get level() {
           return scene.level;
         },
@@ -162,8 +212,8 @@ class Moonbound extends Phaser.Scene {
     try {
       this.best = readBest(localStorage, this.bestKey);
     } catch {}
+    this.expedition = new Expedition(level, this.rules, this.journal);
     this.livingWorld.rebuild();
-    this.paintTerrain();
     this.paintSky(0);
     this.beloved
       .setVisible(level.kind === "campaign")
@@ -177,34 +227,31 @@ class Moonbound extends Phaser.Scene {
     );
     this.cameras.main.setBounds(0, 0, 800, level.ground + this.bottomReserve());
     this.resetCamera();
+    this.paintTerrain();
     this.renderUI();
   }
   menu() {
     this.state = "ready";
     $("pause").disabled = true;
     showModal(
-      "Hasta la Luna",
-      "Ella te espera al otro lado de las estrellas. Aprende a saltar. Después, emprende un viaje que solo tú puedes completar.",
-      this.saved ? "Continuar viaje" : "Entrenar",
-      () => (this.saved ? this.continueSaved() : this.startRun("training")),
-      unlocked ? "Nueva expedición" : null,
+      "To the moon",
+      "«Guardé un sitio para ti en la Luna.»  — L",
+      this.saved ? "Continuar viaje" : "Jugar",
+      () => (this.saved ? this.continueSaved() : this.startCampaign()),
+      this.saved ? "Nueva expedición" : null,
       () => this.startCampaign(),
     );
     $("mission-options").hidden = false;
-    $("seed").value = this.saved?.kind === "campaign" ? this.saved.seed : "";
-    $("seed").disabled = !unlocked;
-    $("training-choice").hidden = !unlocked;
-    $("training-choice").onclick = () => this.startRun("training");
-    $("unlock-note").textContent = unlocked
-      ? "Sin checkpoints · Un mundo por semilla"
-      : "Completa el entrenamiento para abrir la expedición.";
+    $("mission-options").open = false;
+    $("seed").value = "";
+    $("training-choice").hidden = false;
+    $("training-choice").onclick = () => this.replaceRun("training");
   }
   startRun(kind = this.level.kind, seed) {
     clearInput();
     clearTimeout(toast.timer);
     $("toast").classList.remove("show");
-    if (kind === "campaign" && !unlocked && this.state !== "training-complete")
-      return;
+
     let level;
     try {
       level =
@@ -218,28 +265,38 @@ class Moonbound extends Phaser.Scene {
     }
     this.loadLevel(level);
     this.state = "playing";
+    updateMusic();
     this.highestZone = 0;
     this.newRecord = false;
     this.saved = null;
-    store.remove("cima.run.v4");
+    store.remove("cima.run.v5");
     $("overlay").hidden = true;
     $("pause").disabled = false;
     $("pause").textContent = "Pausa";
-    $("primary").blur();
+    document.activeElement?.blur();
     $("mission-status").textContent =
       kind === "training"
         ? "ENTRENAMIENTO · 25 SALTOS"
         : "EXPEDICIÓN · " + level.seed;
-    toast(
-      kind === "training"
-        ? "← → / A D: dirección · Mantén ESPACIO y suelta para saltar"
-        : "Elige: ruta ámbar a la izquierda o turquesa a la derecha.",
-    );
+    $("tools").hidden = kind === "training";
+    $("finds").hidden = kind === "training";
     tone(440, 0.12);
     this.saveRun();
+    return true;
+  }
+  replaceRun(kind, seed) {
+    if (!this.saved) return this.startRun(kind, seed);
+    showModal(
+      "¿Dejar el viaje?",
+      "La nueva partida reemplazará el ascenso guardado. Conservarás las cartas y los récords.",
+      "Empezar de nuevo",
+      () => this.startRun(kind, seed),
+      "Cancelar",
+      () => this.menu(),
+    );
   }
   startCampaign() {
-    this.startRun("campaign", $("seed").value.trim() || undefined);
+    this.replaceRun("campaign", $("seed").value.trim() || undefined);
   }
   pauseRun() {
     if (this.state !== "playing") return;
@@ -256,6 +313,13 @@ class Moonbound extends Phaser.Scene {
       "Volver al inicio",
       () => this.confirmReset(),
     );
+    if (this.level.kind === "campaign" && this.journal.length) {
+      $("journal").hidden = false;
+      $("journal").open = false;
+      $("letters").textContent = this.journal
+        .map((i) => "«" + this.rules.letters[i] + "»")
+        .join("\n");
+    }
     $("pause").textContent = "Seguir";
     $("menu-choice").hidden = false;
     $("menu-choice").onclick = () => {
@@ -268,10 +332,11 @@ class Moonbound extends Phaser.Scene {
     if (this.state !== "paused") return;
     clearInput();
     this.state = "playing";
+    updateMusic();
     this.accumulator = 0;
     $("overlay").hidden = true;
     $("menu-choice").hidden = true;
-    $("primary").blur();
+    document.activeElement?.blur();
     $("pause").textContent = "Pausa";
   }
   confirmReset() {
@@ -298,11 +363,10 @@ class Moonbound extends Phaser.Scene {
       } catch {}
     }
     this.renderUI();
-    store.remove("cima.run.v4");
+    store.remove("cima.run.v5");
     tone(880, 0.4, "triangle");
     const stats = `${formatTime(this.pilot.elapsed)} · ${this.pilot.jumps} saltos · ${this.pilot.falls} caídas`;
     if (this.level.kind === "training") {
-      unlocked = true;
       try {
         writeUnlock(localStorage);
       } catch {}
@@ -321,7 +385,10 @@ class Moonbound extends Phaser.Scene {
       this.beloved.setX(this.goal.x + 14);
       showModal(
         "Por fin, contigo",
-        "«Miraba la Tierra cada noche, esperando tu luz.»\n" +
+        (this.journal.length === 5
+          ? "«Leíste mis cinco cartas. Ahora cuéntame el viaje.»"
+          : "«Miraba la Tierra cada noche, esperando tu luz.»") +
+          "\n" +
           stats +
           (this.newRecord ? " · Récord de esta semilla" : ""),
         "Otra expedición",
@@ -336,9 +403,10 @@ class Moonbound extends Phaser.Scene {
     if (!["playing", "paused"].includes(this.state)) return;
     const p = this.pilot;
     store.set(
-      "cima.run.v4",
+      "cima.run.v5",
       JSON.stringify({
-        version: 4,
+        version: 5,
+        quest: this.expedition.snapshot(),
         kind: this.level.kind,
         seed: this.level.seed,
         x: p.x,
@@ -352,19 +420,27 @@ class Moonbound extends Phaser.Scene {
         elapsed: p.elapsed,
         peak: p.peak,
         fallCounted: p.fallCounted,
+        dropping: p.dropping,
         highestZone: this.highestZone,
       }),
     );
   }
   readSaved() {
     try {
-      const s = JSON.parse(store.get("cima.run.v4"));
+      const s = JSON.parse(store.get("cima.run.v5"));
       if (
         !s ||
-        s.version !== 4 ||
+        s.version !== 5 ||
         !["training", "campaign"].includes(s.kind) ||
         typeof s.seed !== "string" ||
-        (s.kind === "campaign" && !unlocked)
+        !s.seed.trim() ||
+        !Array.isArray(s.quest?.collected) ||
+        !Array.isArray(s.quest?.drones) ||
+        !s.quest.drones.every(
+          (d) => d && Number.isFinite(d.life) && Number.isFinite(d.time),
+        ) ||
+        !Number.isFinite(s.quest.shields) ||
+        !Number.isFinite(s.quest.dust)
       )
         return null;
       if (
@@ -402,7 +478,7 @@ class Moonbound extends Phaser.Scene {
   continueSaved() {
     const s = this.saved;
     if (!s) return;
-    this.startRun(s.kind, s.seed);
+    if (!this.startRun(s.kind, s.seed)) return;
     Object.assign(
       this.pilot,
       ...[
@@ -417,11 +493,21 @@ class Moonbound extends Phaser.Scene {
         "elapsed",
         "peak",
         "fallCounted",
+        "dropping",
       ].map((k) => ({ [k]: s[k] })),
     );
+    if (!this.level.platforms[this.pilot.dropping]) this.pilot.dropping = null;
+    this.expedition = new Expedition(
+      this.level,
+      this.rules,
+      this.journal,
+      s.quest,
+    );
     this.highestZone = Math.max(0, Math.min(4, s.highestZone));
+    this.player.setPosition(s.x, s.y);
     this.paintSky(zoneFor(this.level, s.y));
     this.resetCamera();
+    this.paintTerrain();
     this.renderUI();
     this.saveRun();
   }
@@ -430,11 +516,21 @@ class Moonbound extends Phaser.Scene {
     const p = this.pilot,
       oldJumps = p.jumps;
     p.step(input);
+    const message = this.expedition.tick(p, WORLD.step, input.pulse);
+    input.drop = input.pulse = false;
+    if (message) {
+      toast(message);
+      if (this.journal.length !== this.expedition.journal.size) {
+        this.journal = [...this.expedition.journal];
+        store.set("cima.letters.v5", JSON.stringify(this.journal));
+      }
+    }
     input.jumpPressed = false;
-    if (p.grounded && !p.charging && input.left !== input.right)
+    input.releaseDir = null;
+    if (p.grounded && input.left !== input.right)
       this.facing = input.left ? -1 : 1;
     if (p.jumps !== oldJumps) {
-      if (input.left !== input.right) this.facing = input.left ? -1 : 1;
+      if (p.vx) this.facing = Math.sign(p.vx);
       tone(340 + p.charge * 220, 0.1, "triangle");
     }
     if (p.landed) {
@@ -442,7 +538,9 @@ class Moonbound extends Phaser.Scene {
       tone(170, 0.05);
     }
     if (p.bounced) tone(110, 0.05);
-    const z = zoneFor(this.level, p.y);
+    // Crossing a boundary at the apex must not flicker between two skies.
+    const zoneHere = zoneFor(this.level, p.y);
+    const z = p.grounded || zoneHere < this.zone ? zoneHere : this.zone;
     if (z !== this.zone) {
       this.paintSky(z);
       if (z > this.highestZone) {
@@ -484,6 +582,8 @@ class Moonbound extends Phaser.Scene {
     }
     this.drawPlayer();
     this.followCamera(Math.min(delta, 100) / 1000);
+    const row = Math.floor(this.cameras.main.scrollY / STRIP);
+    if (row !== this.paintedRow) this.paintTerrain();
     this.livingWorld.update(delta);
     this.renderUI();
   }
@@ -507,26 +607,47 @@ class Moonbound extends Phaser.Scene {
     this.player.setFlipX(this.facing < 0);
     const g = this.fx;
     g.clear();
-    g.fillStyle(0x0a1228, 0.35);
-    g.fillRect(Math.round(p.x) - 10, Math.round(p.y) + 2, 20, 4);
-    if (p.charging) {
-      g.fillStyle(0x10182b);
-      g.fillRect(Math.round(p.x) - 17, Math.round(p.y) - 58, 34, 6);
-      g.fillStyle(0xe0ae74);
-      g.fillRect(
-        Math.round(p.x) - 16,
-        Math.round(p.y) - 57,
-        Math.floor(p.charge * 16) * 2,
-        4,
-      );
+    if (
+      this.level.kind === "campaign" &&
+      this.state !== "won" &&
+      p.state !== "fall"
+    ) {
+      const t = reduced ? 0 : p.elapsed / 195;
+      const length = Math.abs(p.vx) > 0 ? 13 : 9;
+      for (let i = 0; i < length; i++) {
+        const x = Math.round(p.x - this.facing * (6 + i * 2));
+        const y = Math.round(
+          p.y -
+            (p.charging ? 14 : 21) +
+            Math.sin(t - i * 0.6) * 2 +
+            i * (p.vy < 0 ? 0.65 : -0.35),
+        );
+        g.fillStyle(0xc13640);
+        g.fillRect(x, y, 2, 5);
+        g.fillStyle(0xff7a47);
+        g.fillRect(x, y, 2, 2);
+      }
+    }
+    if (!reduced && !p.grounded && p.vy < 0) {
+      for (let i = 1; i < 6; i++) {
+        g.fillStyle(i % 2 ? 0xffc379 : 0xfff6cf, 1 - i / 6);
+        g.fillRect(
+          Math.round(p.x - p.vx * i * 0.016 + Math.sin(i + p.elapsed / 50) * 4),
+          Math.round(p.y - p.vy * i * 0.016),
+          4,
+          4,
+        );
+      }
     }
     if (this.state === "won")
       this.heart(g, this.goal.x, this.goal.y - 60, 0xe8a7b7, 2);
   }
   resizeView() {
-    const h = viewportHeight();
-    if (this.scale.gameSize.height !== h) this.scale.setGameSize(800, h);
-    this.cameras.main.setSize(800, h);
+    const h = viewportHeight(),
+      w = viewportWidth();
+    if (this.scale.gameSize.height !== h || this.scale.gameSize.width !== w)
+      this.scale.setGameSize(w, h);
+    this.cameras.main.setSize(w, h);
     this.cameras.main.setBounds(
       0,
       0,
@@ -535,18 +656,26 @@ class Moonbound extends Phaser.Scene {
     );
     this.paintSky(Math.max(0, this.zone));
     this.resetCamera();
+    this.paintTerrain();
   }
   bottomReserve() {
     return (
       ((matchMedia("(pointer: coarse), (max-width: 950px)").matches
-        ? 220
+        ? $("game").clientHeight < 520
+          ? 76
+          : 165
         : 110) *
-        800) /
+        viewportWidth()) /
       $("game").clientWidth
     );
   }
   resetCamera() {
     const h = this.scale.gameSize.height;
+    this.cameras.main.scrollX = Phaser.Math.Clamp(
+      this.pilot.x - this.scale.gameSize.width / 2,
+      0,
+      800 - this.scale.gameSize.width,
+    );
     this.cameras.main.scrollY = Math.max(
       0,
       Math.min(
@@ -560,9 +689,11 @@ class Moonbound extends Phaser.Scene {
     const c = this.cameras.main,
       h = this.scale.gameSize.height,
       y = this.player.y;
-    const bottom = Math.max(h * 0.54, h - this.bottomReserve() - 85);
+    c.scrollX = Phaser.Math.Clamp(this.pilot.x - c.width / 2, 0, 800 - c.width);
+    const bottom = Math.max(h * 0.6, h - this.bottomReserve() - 24);
     let target = c.scrollY;
-    if (y - c.scrollY < h * 0.38) target = y - h * 0.38;
+    const lead = Math.min(bottom, Math.max(h * 0.49, Math.min(268, h * 0.72)));
+    if (y - c.scrollY < lead) target = y - lead;
     else if (y - c.scrollY > bottom) target = y - bottom;
     c.scrollY += (target - c.scrollY) * (reduced ? 1 : 1 - Math.exp(-12 * dt));
     c.scrollY = Math.max(
@@ -590,7 +721,8 @@ class Moonbound extends Phaser.Scene {
     g.fillRect(x - scale, y + 7 * scale, 2 * scale, scale);
   }
   paintTerrain() {
-    paintTerrain(this);
+    this.paintedRow = Math.floor(this.cameras.main.scrollY / STRIP);
+    this.terrain.show(this.level, this.paintedRow, this.scale.gameSize.height);
   }
   renderUI() {
     const p = this.pilot;
@@ -610,10 +742,23 @@ class Moonbound extends Phaser.Scene {
       `${this.level.kind === "training" ? "T" : "0" + (this.zone + 1)} · ${this.level.zones[Math.max(0, this.zone)].tag}`;
     $("progress-fill").style.height =
       `${Math.min(100, Math.max(0, ((this.level.ground - p.y) / (this.level.ground - this.goal.y)) * 100))}%`;
-    $("help").textContent =
-      this.level.kind === "training"
+    const q = this.expedition;
+    $("finds").textContent =
+      "★ " +
+      q.dust +
+      "   ✉ " +
+      q.journal.size +
+      "/5" +
+      (q.shields ? "   ◇ Escudo" : "");
+    $("pulse").disabled = q.cooldown > 0;
+    const danger = q.drones.find(
+      (d) => d.life && p.platformId === d.site.id && p.grounded,
+    );
+    $("help").textContent = danger
+      ? "X · Pulso  ·  " + danger.type + "  (" + danger.life + ")"
+      : this.level.kind === "training"
         ? "← → / A D · Mantén ESPACIO y suelta · Sin control en el aire"
-        : "← Ruta ámbar · Ruta turquesa → · Ambas llegan a la Luna";
+        : "← → Dirección   ·   Mantén ESPACIO y suelta   ·   ↓ Bajar   ·   X Pulso";
   }
   bindControls() {
     const mapping = {
@@ -624,13 +769,21 @@ class Moonbound extends Phaser.Scene {
       Space: "jump",
     };
     const sync = () => {
+      const wasHeld = input.jump;
       for (const action of ["left", "right", "jump"])
         input[action] =
           [...this.held].some((code) => mapping[code] === action) ||
           [...this.touchPointers.values()].includes(action);
+      // The direction belongs to the release event. Releasing a second
+      // key or finger before the next physics tick must not change it.
+      if (wasHeld && !input.jump)
+        input.releaseDir = Number(input.right) - Number(input.left);
     };
     window.addEventListener("keydown", (e) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement) {
+        if (e.code === "Enter") this.startCampaign();
+        return;
+      }
       if (mapping[e.code]) {
         if (this.state !== "playing") return;
         e.preventDefault();
@@ -640,6 +793,13 @@ class Moonbound extends Phaser.Scene {
         sync();
       }
       if (e.repeat) return;
+      if (
+        this.state === "playing" &&
+        ["ArrowDown", "KeyS", "KeyX"].includes(e.code)
+      ) {
+        e.preventDefault();
+        input[e.code === "KeyX" ? "pulse" : "drop"] = true;
+      }
       if (e.code === "Escape") {
         e.preventDefault();
         if (this.state === "playing") this.pauseRun();
@@ -663,6 +823,8 @@ class Moonbound extends Phaser.Scene {
         e.preventDefault();
         if (this.state !== "playing") return;
         b.setPointerCapture(e.pointerId);
+        if (["pulse", "drop"].includes(b.dataset.touch))
+          input[b.dataset.touch] = true;
         if (b.dataset.touch === "jump" && !input.jump) input.jumpPressed = true;
         this.touchPointers.set(e.pointerId, b.dataset.touch);
         sync();
@@ -687,13 +849,8 @@ class Moonbound extends Phaser.Scene {
       this.state === "playing" ? this.pauseRun() : this.resume();
     $("sound").onclick = () => {
       soundOn = !soundOn;
-      $("sound").textContent = soundOn ? "Sonido ON" : "Sonido OFF";
-      $("sound").setAttribute("aria-pressed", String(soundOn));
-      $("sound").setAttribute(
-        "aria-label",
-        soundOn ? "Silenciar sonido" : "Activar sonido",
-      );
-      if (soundOn) tone(440);
+      store.set("cima.sound", soundOn ? "on" : "off");
+      updateMusic();
     };
     $("fullscreen").onclick = async () => {
       try {
@@ -706,9 +863,9 @@ class Moonbound extends Phaser.Scene {
     // Keep modal keyboard focus inside the active dialog.
     $("overlay").addEventListener("keydown", (e) => {
       if (e.code !== "Tab") return;
-      const nodes = [...$("overlay").querySelectorAll("button,input")].filter(
-        (n) => !n.disabled && n.getClientRects().length,
-      );
+      const nodes = [
+        ...$("overlay").querySelectorAll("button,input,summary"),
+      ].filter((n) => !n.disabled && n.getClientRects().length);
       const first = nodes[0],
         last = nodes.at(-1);
       if (e.shiftKey && document.activeElement === first) {
@@ -724,7 +881,7 @@ class Moonbound extends Phaser.Scene {
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
-  width: 800,
+  width: viewportWidth(),
   height: viewportHeight(),
   backgroundColor: "#192c48",
   pixelArt: true,

@@ -9,11 +9,11 @@ const palettes = [
     far: 0x2d503e,
     mid: 0x1b382c,
     ink: 0x102219,
-    leaf: 0x28432a,
-    light: 0x47773c,
-    moss: 0x83ac54,
-    rock: 0x3c3c2a,
-    shade: 0x242b20,
+    leaf: 0x104766,
+    light: 0x329476,
+    moss: 0x88ec90,
+    rock: 0x35455d,
+    shade: 0x10162f,
   },
   {
     sky: 0x71888a,
@@ -23,9 +23,9 @@ const palettes = [
     ink: 0x202822,
     leaf: 0x492c30,
     light: 0x753d40,
-    moss: 0xb66b55,
-    rock: 0x383331,
-    shade: 0x252724,
+    moss: 0xffb580,
+    rock: 0x563a58,
+    shade: 0x241c39,
   },
   {
     sky: 0x353f59,
@@ -35,7 +35,7 @@ const palettes = [
     ink: 0x111e2a,
     leaf: 0x293e3b,
     light: 0x456358,
-    moss: 0x91b9a3,
+    moss: 0x81f8ea,
     rock: 0x4e5a62,
     shade: 0x293842,
   },
@@ -47,7 +47,7 @@ const palettes = [
     ink: 0x191d30,
     leaf: 0x38334d,
     light: 0x59506b,
-    moss: 0xb4a1b3,
+    moss: 0xfbb6e2,
     rock: 0x5d5364,
     shade: 0x393340,
   },
@@ -59,7 +59,7 @@ const palettes = [
     ink: 0x101a29,
     leaf: 0x2c3d49,
     light: 0x5d6e79,
-    moss: 0xd6c5a0,
+    moss: 0xffdfab,
     rock: 0x737983,
     shade: 0x414c5b,
   },
@@ -239,102 +239,67 @@ function makeSpace(scene, key, z, layer) {
   t.refresh();
 }
 
-export function paintTerrain(scene) {
-  const g = scene.terrain,
-    level = scene.level;
-  g.clear();
-  for (const b of [...level.platforms, ...level.walls]) {
-    const p = palettes[b.zone],
-      r = seededRandom(level.seed + ":rock:" + b.id),
-      left = Math.round(b.x - b.width / 2),
-      y = Math.round(b.y),
-      w = Math.round(b.width),
-      h = b.height;
-    const branch = ["branch", "bough"].includes(b.shape),
-      panel = b.shape === "panel";
-    const base = branch ? 0x3d3828 : p.rock;
-    g.fillStyle(p.shade);
-    g.fillRect(left, y, w, h);
-    g.fillStyle(base);
-    g.fillRect(left + 2, y, w - 4, h - 3);
-    // Broken strata and bark grain; every stone pixel is inside a solid.
-    for (let j = 0; j < (w * h) / 36; j++) {
-      const xx = left + 2 + Math.floor((r() * (w - 6)) / 2) * 2,
-        yy = y + 4 + Math.floor((r() * Math.max(1, h - 7)) / 2) * 2;
-      g.fillStyle(r() > 0.5 ? p.shade : branch ? 0x5b4c31 : p.light, 0.65);
-      g.fillRect(
-        xx,
-        yy,
-        Math.min(w + left - xx - 2, 2 + Math.floor(r() * 4) * 2),
-        2,
-      );
-    }
-    if (b.kind === "mass") continue;
-    g.fillStyle(branch ? 0x736244 : panel ? 0x9bbcb9 : p.moss);
-    g.fillRect(left, y, w, 2);
-    g.fillStyle(branch ? 0x887148 : panel ? 0x6d9997 : p.light);
-    g.fillRect(left + 2, y + 2, w - 4, 2);
-    if (panel) {
-      g.fillStyle(0x162d3e);
-      for (let x = left + 8; x < left + w - 8; x += 14)
-        g.fillRect(x, y + 6, 10, h - 10);
-      g.fillStyle(0x94d6c5);
-      g.fillRect(left + 4, y + 6, 2, 4);
-    } else {
-      // Tufts are non-solid foliage, clearly distinct from the walking ledge.
-      for (let x = left + 4; x < left + w - 4; x += 6 + Math.floor(r() * 12)) {
-        g.fillStyle(branch ? 0x617545 : p.moss);
-        g.fillRect(x, y - 2, 2, 4);
-        if (r() > 0.5) g.fillRect(x + 2, y - 4, 2, 4);
-        if (b.zone < 2 && r() > 0.5) {
-          g.fillStyle(p.leaf);
-          g.fillRect(x, y + h - 4, 4, 6 + Math.floor(r() * 5) * 2);
-          g.fillStyle(p.light);
-          g.fillRect(x, y + h - 2, 2, 4);
-        }
-      }
-    }
-    if (b.shape === "ruin" || b.shape === "arch") {
-      g.fillStyle(p.shade);
-      for (let xx = left + 18; xx < left + w; xx += 28)
-        g.fillRect(xx, y + 6, 2, h - 7);
-      g.fillStyle(p.moss);
-      g.fillRect(left + 6, y + 8, 4, 2);
-    }
-    if (b.id === level.goal.id) {
-      g.fillStyle(0xa5b3a5);
-      g.fillRect(left + 6, y - 48, 2, 48);
-      g.fillStyle(0xbe7181);
-      g.fillRect(left + 8, y - 48, 20, 12);
-      scene.heart(g, left + 18, y - 46, 0xffe6ba, 0.5);
-    }
-    // Route marks are small inlaid stones, never an outline around a platform.
-    if (b.route) {
-      g.fillStyle(b.route === "left" ? 0xe0ae74 : 0x83c7bc);
-      g.fillRect(Math.round(b.x) - 2, y + 6, 4, 2);
-    }
-  }
-}
-
 const voices = [
   [
-    "Cuidadora del sendero",
-    "Prueba la carga. Las ramas cortas piden saltos medidos.",
+    "Mara · Cuidadora",
+    "Carga el salto. Suelta con una flecha.",
+    "Sin flechas saltas en vertical.",
   ],
   [
-    "Vigía del dosel",
-    "Mira el próximo apoyo antes de soltar. El viento solo mueve las hojas.",
+    "Nilo · Vigía",
+    "Dos repisas bajas caben en un salto.",
+    "Desde aquí vi caer un sobre rosa.",
   ],
   [
-    "La cartógrafa",
-    "Desde los descansos puedes cambiar de ruta. Sigue tu propia luz.",
+    "Vera · Cartógrafa",
+    "Las luces dobles se atraviesan.",
+    "En mi mapa, ↓ significa atajo.",
   ],
   [
-    "Radio de exploración",
-    "Aquí también llegaron otros. Respira antes de saltar.",
+    "Radio 7",
+    "Un pulso calma a los drones.",
+    "El guardián necesita tres pulsos.",
   ],
-  ["Faro lunar", "Ella dejó una luz encendida para ti. Ya falta poco."],
+  [
+    "Luz · Farera",
+    "Dejó encendida la luz de la cocina.",
+    "Sigue la bandera del corazón.",
+  ],
 ];
+function message(a, s) {
+  const [name, hint, extra] = voices[a.zone];
+  const quest = s.expedition;
+  if (s.level.kind === "training")
+    return [name, a.zone === 0 ? hint : s.trainingHint(a.zone)];
+  let line = hint;
+  if (!a.id && s.level.edges.some((e) => e.from === 0 && e.dir === 0)) {
+    line = "Salta sin flechas y alcanza esa estrella.";
+  }
+  if (a.layout === "umbral" && !a.zone)
+    line = quest.shields
+      ? "Tu escudo resiste una descarga."
+      : "Cinco estrellas cargan un escudo.";
+  if (a.layout === "mirador")
+    line = quest.journal.has(a.zone)
+      ? "L te escribió. Lee su carta en pausa."
+      : "Abajo brilla un sobre rosa. Baja con ↓.";
+  if (a.layout === "guardián") {
+    const guardian = quest.drones.find((d) => d.site.room === a.room);
+    line = guardian?.life
+      ? "Dejaste atrás al guardián."
+      : "El guardián transmite tu señal a L.";
+  }
+  if (a.visits > 1 && (!a.id || a.layout === "umbral")) line = extra;
+  if (a.layout === "guardián" && quest.companion)
+    line = "La sonda no se separa de ti.";
+  if (!a.id && s.pilot.falls)
+    line = quest.journal.size
+      ? "¿Una carta para ti? Sécala junto al fuego."
+      : quest.companion
+        ? "¡Vaya! Ahora traes compañía."
+        : "Te guardé un sitio junto al fuego.";
+  return [name, line];
+}
 export class LivingWorld {
   constructor(scene, reduced) {
     this.s = scene;
@@ -342,17 +307,24 @@ export class LivingWorld {
     this.time = 0;
     this.zone = -1;
     this.layers = [];
+    this.backdrop = scene.add
+      .image(400, 0, "road0")
+      .setScrollFactor(0)
+      .setDepth(-25);
+    this.signals = scene.add.graphics().setDepth(3);
     this.ambient = scene.add.graphics().setScrollFactor(0).setDepth(-7);
     this.creatures = scene.add.graphics().setDepth(2);
     this.bubble = scene.add
       .text(0, 0, "", {
-        fontFamily: "Courier New",
-        fontSize: "12px",
+        fontFamily: "Pixel, monospace",
+        fontStyle: "bold",
+        fontSize: "13px",
         color: "#f0e9d2",
-        backgroundColor: "#14271fee",
+        stroke: "#111528",
+        strokeThickness: 3,
         padding: { x: 10, y: 8 },
         align: "center",
-        wordWrap: { width: 240 },
+        wordWrap: { width: 305 },
       })
       .setOrigin(0.5, 1)
       .setDepth(8)
@@ -362,7 +334,9 @@ export class LivingWorld {
     const l = this.s.level;
     this.habitats = [
       {
-        x: l.kind === "training" ? 184 : 478,
+        id: 0,
+        visits: 0,
+        x: l.kind === "training" ? 184 : 330,
         y: l.ground,
         zone: 0,
         npc: true,
@@ -371,20 +345,33 @@ export class LivingWorld {
     ];
     for (const p of l.platforms) {
       if (
-        (p.kind === "hub" && p.id !== l.goal.id && p.room % 3 === 1) ||
+        (p.kind === "hub" &&
+          p.id !== l.goal.id &&
+          this.s.rules.beacons.includes(l.rooms[p.room].layout)) ||
         (l.kind === "training" &&
           p.id > 0 &&
           p.id % 5 === 0 &&
           p.id !== l.goal.id)
       )
         this.habitats.push({
-          x: p.x + Math.min(24, p.width * 0.2),
+          id: p.id,
+          room: p.room,
+          layout: l.rooms?.[p.room].layout,
+          visits: 0,
+          x: p.x + Math.min(40, p.width * 0.32),
           y: p.y,
-          zone: p.zone,
+          zone: l.kind === "training" ? p.id / 5 : p.zone,
           npc: true,
           camp: p.zone < 2,
         });
-      else if (p.id > 0 && (p.id % 4 === 1 || p.id % 11 === 0))
+      else if (
+        p.id > 0 &&
+        p.id !== l.goal.id &&
+        !this.s.expedition.stars.has(p.id) &&
+        !this.s.expedition.letterSites.has(p.id) &&
+        !this.s.expedition.drones.some((d) => d.site === p) &&
+        (p.id % 4 === 1 || p.id % 11 === 0)
+      )
         this.habitats.push({
           x: p.x - p.width * 0.25,
           y: p.y,
@@ -402,51 +389,24 @@ export class LivingWorld {
     this.layers = [];
     const s = this.s,
       g = s.sky,
-      h = s.scale.gameSize.height,
-      p = palettes[zone];
+      h = s.scale.gameSize.height;
     g.clear();
-    g.fillStyle(p.sky);
-    g.fillRect(0, 0, 800, h);
-    // Dithered haze bands, in an intentionally small palette.
-    for (let y = 0; y < h; y += 8) {
-      g.fillStyle(p.mist, 0.06 + (y / h) * 0.12);
-      g.fillRect(0, y, 800, 8);
-    }
-    if (zone < 2) {
-      g.fillStyle(0xd6d4a1, 0.07);
-      g.fillPoints(
-        [
-          { x: 470, y: 0 },
-          { x: 510, y: 0 },
-          { x: 190, y: h },
-          { x: 70, y: h },
-        ],
-        true,
-      );
-    } else {
-      const r = seededRandom("stars" + zone);
-      for (let i = 0; i < 90; i++) {
-        g.fillStyle(i % 8 ? 0x8b9cae : 0xe6cfab, 0.55);
-        g.fillRect(
-          Math.floor(r() * 400) * 2,
-          Math.floor((r() * h) / 2) * 2,
-          2,
-          i % 8 ? 2 : 4,
-        );
-      }
-    }
-    // The Moon stays part of the story, progressively revealed above the canopy.
-    const mx = 652,
-      my = Math.min(138, h * 0.2),
-      rad = zone < 2 ? 27 : 43;
-    g.fillStyle(zone < 2 ? 0xd5d9bc : 0xc9cabc, 0.75);
-    for (let yy = -rad; yy < rad; yy += 2) {
-      const half = Math.floor(Math.sqrt(rad * rad - yy * yy) / 2) * 2;
-      g.fillRect(mx - half, my + yy, half * 2, 2);
-    }
-    g.fillStyle(p.sky, 0.25);
-    g.fillRect(mx + 10, my - 18, 10, 8);
-    g.fillRect(mx - 18, my + 10, 8, 6);
+
+    const w = s.scale.gameSize.width;
+    this.backdrop.setTexture("road" + zone);
+    const scale = Math.max(w / this.backdrop.width, h / this.backdrop.height);
+    // Keep the distant landmark in view even on tall phones.
+    const anchor = [0.67, 0.73, 0.27, 0.73, 0.28][zone];
+    this.backdrop
+      .setScale(scale)
+      .setPosition(
+        w / 2 + (0.5 - anchor) * (this.backdrop.displayWidth - w),
+        h / 2,
+      )
+      .setTint([0xe6e2e8, 0xe0becf, 0x99adca, 0xc09ec5, 0xc8c8e0][zone]);
+    g.setDepth(-22);
+    g.fillStyle(0x080e2a, zone === 1 ? 0.24 : 0.12);
+    g.fillRect(0, 0, w, h);
     for (let layer = 0; layer < 2; layer++) {
       const key = "landscape-" + zone + "-" + layer;
       if (zone < 2) makeForest(s, key, zone, layer);
@@ -457,6 +417,7 @@ export class LivingWorld {
           .setOrigin(0)
           .setScale(2)
           .setScrollFactor(0)
+          .setAlpha(zone === 0 ? (layer ? 0.32 : 0.16) : layer ? 0.12 : 0.07)
           .setDepth(layer ? -12 : -18),
       );
     }
@@ -516,25 +477,154 @@ export class LivingWorld {
       if (a.npc) {
         this.npc(c, a, t);
         if (a.camp) this.camp(c, a.x - 30, a.y, t);
-        if (Math.abs(s.pilot.x - a.x) < 86 && Math.abs(s.pilot.y - a.y) < 48)
+        if (
+          s.pilot.grounded &&
+          s.pilot.platformId === a.id &&
+          Math.abs(s.pilot.x - a.x) < 98 &&
+          !s.pilot.charging
+        )
           nearby = a;
       } else this.animal(c, a, t);
     }
+    this.drawSignals(t, cam, h);
     if (nearby && s.state === "playing") {
-      const v = voices[nearby.zone];
+      if (this.previous !== nearby) nearby.visits++;
+      const v = message(nearby, s);
       const scale = Math.min(
-        1.8,
-        Math.max(1, 800 / document.getElementById("game").clientWidth),
+        1.45,
+        Math.max(
+          1,
+          s.scale.gameSize.width / document.getElementById("game").clientWidth,
+        ),
       );
       this.bubble.setText(v[0] + "\n" + v[1]).setScale(scale);
       const margin = this.bubble.displayWidth / 2 + 12;
       this.bubble
         .setPosition(
-          Math.max(margin, Math.min(800 - margin, nearby.x)),
-          nearby.y - 54,
+          Phaser.Math.Clamp(
+            nearby.x,
+            s.cameras.main.scrollX + margin,
+            s.cameras.main.scrollX + s.scale.gameSize.width - margin,
+          ),
+          nearby.y - 52,
         )
         .setVisible(true);
     } else this.bubble.setVisible(false);
+    this.previous = nearby;
+  }
+  drawSignals(t, cam, h) {
+    const s = this.s,
+      g = this.signals,
+      q = s.expedition;
+    g.clear();
+    if (s.level.kind !== "campaign") return;
+    const rect = (color, x, y, w, h, alpha = 1) => {
+      g.fillStyle(color, alpha);
+      g.fillRect(Math.round(x), Math.round(y), w, h);
+    };
+    const visible = (p) => p.y > cam - 10 && p.y < cam + h + 64;
+    for (const id of q.stars) {
+      const p = s.level.platforms[id];
+      if (!visible(p) || q.collected.has(id)) continue;
+      const x = p.x,
+        y = p.y - 27 + Math.round(3 * Math.sin(t * 3 + id));
+      g.fillStyle(0xffb349, 0.18);
+      g.fillCircle(x, y, 15);
+      rect(0x432848, x - 5, y - 8, 10, 16);
+      rect(0xffbb3c, x - 3, y - 9, 6, 18);
+      rect(0xffbb3c, x - 9, y - 3, 18, 6);
+      rect(0xffdd66, x - 5, y - 5, 10, 10);
+      rect(0xfffee0, x - 2, y - 5, 4, 10);
+      rect(0xfffee0, x - 5, y - 2, 10, 4);
+    }
+    for (const [id, zone] of q.letterSites) {
+      const p = s.level.platforms[id];
+      if (!visible(p) || q.journal.has(zone)) continue;
+      const x = p.x,
+        y = p.y - 27 + Math.round(3 * Math.sin(t * 3));
+      g.fillStyle(0xff5791, 0.18);
+      g.fillCircle(x, y, 22);
+      rect(0x5e2248, x - 12, y - 8, 24, 18);
+      rect(0xfff1db, x - 10, y - 6, 20, 14);
+      for (let j = 0; j < 5; j++) {
+        rect(0xd06b87, x - 10 + j * 2, y - 6 + j, 2, 2);
+        rect(0xd06b87, x + 8 - j * 2, y - 6 + j, 2, 2);
+      }
+      s.heart(g, x, y - 3, 0xff537e);
+      for (let j = 0; j < 4; j++)
+        rect(0xffb6d6, x - 18 + j * 11, y - 10 - ((t * 12 + j * 7) % 24), 3, 3);
+    }
+    for (const { site: p, type, phase, life, spec } of q.drones) {
+      if (!visible(p) || !life) continue;
+      const big = type === "guardián",
+        x = p.x,
+        y = p.y - 52 + Math.round(Math.sin(t * 4) * 3);
+      const light =
+        phase === "warn" || phase === "active"
+          ? 0xff494e
+          : phase === "rest"
+            ? 0x96fcda
+            : 0xffb449;
+      if (big) {
+        rect(0x251935, x - 21, y - 10, 42, 19);
+        for (const side of [-1, 1])
+          rect(light, x + side * 18 - 2, y - 18, 5, 15);
+      }
+      rect(0x151830, x - 15, y - 12, 30, 24);
+      rect(0x9896bd, x - 13, y - 10, 26, 17);
+      rect(0xffebd0, x - 10, y - 10, 20, 4);
+      rect(0x231930, x - 11, y - 5, 22, 10);
+      rect(light, x - 5, y - 4, 10, 7);
+      rect(0xfff6cd, x - 3, y - 3, 4, 4);
+      for (const side of [-1, 1]) {
+        rect(0x272038, x + side * 17 - 4, y - 5, 8, 12);
+        rect(
+          light,
+          x + side * 17 - 3,
+          y + 7,
+          6,
+          Math.floor(t * 15) % 2 ? 4 : 6,
+        );
+      }
+      for (let j = 0; j < life; j++)
+        rect(light, x - life * 4 + j * 8, y - 18, 6, 3);
+      if (phase === "warn" || phase === "active") {
+        rect(
+          light,
+          x - spec.reach,
+          p.y - 40,
+          spec.reach * 2,
+          40,
+          phase === "active" ? 0.62 : 0.25,
+        );
+        rect(0xfff0ae, x - 2, y - 38, 4, 10);
+        rect(0xfff0ae, x - 2, y - 26, 4, 4);
+      }
+    }
+    if (q.flash > 0) {
+      g.lineStyle(3, 0x98fff6, q.flash / 0.28);
+      g.strokeCircle(
+        q.origin.x,
+        q.origin.y,
+        q.rules.pulseRadius * (1 - q.flash / 0.28),
+      );
+    }
+    if (q.companion && s.state === "playing") {
+      const p = s.pilot,
+        side = p.x < 65 ? 1 : p.x > 735 ? -1 : -s.facing;
+      const x = p.x + side * 35,
+        y = p.y - 38 + Math.sin(t * 3) * 3;
+      rect(0x08142c, x - 10, y - 8, 20, 16);
+      rect(0xeaf9f5, x - 8, y - 6, 16, 12);
+      rect(0x28415f, x - 6, y - 4, 12, 6);
+      rect(0x96ffdb, x - 4, y - 2, 8, 2);
+      rect(0xe9b547, x - 3, y + 6, 6, 4);
+      rect(0xfff5c2, x - 2, y + 10, 4, 2);
+    }
+    if (q.shields && s.state !== "won") {
+      g.lineStyle(2, 0x91faff, 0.7);
+      g.strokeCircle(s.pilot.x, s.pilot.y - 22, 29);
+    }
   }
   npc(g, a, t) {
     const x = Math.round(a.x),
@@ -544,6 +634,8 @@ export class LivingWorld {
       g.fillStyle(col);
       g.fillRect(x + xx, y + yy, w, h);
     };
+    const coat = [0xe56554, 0xfcb047, 0x50cec9, 0xaa92fa, 0xff99b4][a.zone];
+    const sign = this.s.pilot.x < a.x ? -1 : 1;
     r(0x15251f, -11, -26, 22, 26);
     r(a.zone < 2 ? 0x665b45 : 0x758a8d, -9, -24, 18, 22);
     r(a.zone < 2 ? 0xa5a27a : 0xb3c8c1, -7, -36, 14, 14);
@@ -554,13 +646,73 @@ export class LivingWorld {
     r(0x87785a, 10, -27, 3, 27);
     r(0xdec38b, 10, -23 - b, 6, 6);
     r(0xe5dfb0, 12, -21 - b, 2, 2);
+    r(coat, -9, -22, 18, 11);
+    r(0x162741, -4, -22, 6, 18);
+    r(coat, -10, -38 + b, 20, 6);
+    r(coat, -6, -42 + b, 12, 4);
+    r(0xfff1b0, sign * 3, -31, 2, 3);
+    r(0xf9cb74, -7, -22, 14, 3);
+    if (a.zone === 0 || a.zone === 1) {
+      r(coat, -13, -36 + b, 26, 4);
+      r(0xffdb92, -8, -46 + b, 4, 6);
+      r(0xff9454, 10, -27 - b, 8, 10);
+      r(0xfff7a1, 12, -25 - b, 4, 6);
+    }
+    if (a.zone === 0) {
+      const rust = 0xbe4142,
+        shade = 0x6a2941,
+        sun = 0xff9951;
+      for (let i = 0; i < 7; i++) {
+        const w = 6 + i * 3;
+        r(i > 4 ? shade : rust, -11 + i - w / 2, -47 + i * 2 + b, w, 3);
+        r(sun, -11 + i - w / 2, -47 + i * 2 + b, 4, 2);
+      }
+      r(0xf17941, -19, -36 + b, 34, 3);
+      r(0xffd371, -7, -40 + b, 13, 2);
+      r(0xffda8f, -3, -30, 2, 3);
+      r(0xffda8f, 3, -30, 2, 3);
+      r(shade, -11, -12, 20, 10);
+      for (let i = 0; i < 5; i++) {
+        r(rust, -10 - i, -21 + i * 4, 8, 4);
+        r(sun, -10 - i, -21 + i * 4, 2, 4);
+        r(shade, 3 + i, -21 + i * 4, 6, 4);
+      }
+      r(0xffd371, -10, -23, 20, 3);
+      r(0xffc465, -2, -19, 3, 3);
+      r(0xffe1a5, 12, -27, 4, 6);
+    }
+    if (a.zone === 1) {
+      r(0x6a3854, -11, -31, 22, 5);
+      r(0xffc668, -9, -31, 7, 4);
+      r(0xffc668, 2, -31, 7, 4);
+      r(0x5e3153, sign * 6, -30, 2, 2);
+    }
     if (a.zone >= 2) {
       r(0x83bdb2, -7, -18, 6, 4);
       r(0x343d43, -3, -43, 2, 7);
       r(0xd5a37b, -5, -45, 4, 2);
+      if (a.zone === 2) {
+        r(0xffe4b5, sign * 7 - 5, -18 + b, 12, 10);
+        r(0x678592, sign * 7 - 1, -16 + b, 4, 6);
+      }
+      if (a.zone === 3) {
+        r(0x282842, -10, -36, 20, 12);
+        for (let i = 0; i < 4; i++)
+          r(0x84fffc, -7 + 4 * i, -29 - b * i, 2, 3 + b * i);
+        r(0xf68e7d, -11, -44 + b, 4, 4);
+      }
+      if (a.zone === 4) {
+        r(0xffd691, -7, -43, 14, 6);
+        r(0xffedbf, 11, -31, 5, 8);
+        this.s.heart(g, x, y - 48 - b, 0xff89a7);
+      }
     }
   }
   camp(g, x, y, t) {
+    for (let i = 4; i >= 1; i--) {
+      g.fillStyle(0xff9944, 0.055);
+      g.fillCircle(x, y - 12, 10 * i);
+    }
     g.fillStyle(0x806347);
     g.fillRect(x - 10, y - 4, 20, 4);
     g.fillRect(x - 7, y - 6, 14, 4);
@@ -586,8 +738,15 @@ export class LivingWorld {
   }
   animal(g, a, t) {
     const flutter = Math.floor(t * 5 + a.x) % 2,
-      x = Math.round(a.x),
-      y = a.y;
+      x = Math.round(a.x + 6 * Math.sin(t * 1.6 + a.x)),
+      y =
+        a.y -
+        (a.species &&
+        a.zone < 2 &&
+        Math.abs(this.s.pilot.x - a.x) < 72 &&
+        Math.abs(this.s.pilot.y - a.y) < 55
+          ? 18 + flutter * 4
+          : 0);
     g.fillStyle(a.zone < 2 ? 0x111f21 : 0x859994);
     if (a.zone < 2) {
       if (a.species === 0) {

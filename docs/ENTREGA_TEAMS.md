@@ -1,6 +1,6 @@
 # Mensaje listo para Teams
 
-**Hasta la Luna · El Alma, el Escaparate y la Fábrica Automática**
+**To the moon · El Alma, el Escaparate y la Fábrica Automática**
 
 La gravedad no entiende de promesas. Un cadete sin cohete convierte cada salto en una hipótesis para llegar hasta quien lo espera en la Luna.
 
