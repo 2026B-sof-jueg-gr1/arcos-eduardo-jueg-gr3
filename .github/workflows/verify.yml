@@ -58,6 +58,6 @@ jobs:
           path: work/test-results
       - uses: actions/upload-artifact@v4
         with:
-          name: hasta-la-luna-html5
-          path: work/hasta-la-luna-html5.zip
+          name: to-the-moon-html5
+          path: work/to-the-moon-html5.zip
           if-no-files-found: error

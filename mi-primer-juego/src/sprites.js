@@ -15,11 +15,11 @@ const C = {
   ink: "#10182b",
   dark: "#26344d",
   shade: "#637b91",
-  white: "#e5e3c9",
+  white: "#fff4db",
   light: "#fff0cb",
-  teal: "#76c7bf",
-  glass: "#254961",
-  pink: "#d9879b",
+  teal: "#49e8ef",
+  glass: "#09659c",
+  pink: "#ff6977",
   rust: "#a85c65",
   skin: "#dda57c",
   hair: "#594752",
@@ -37,23 +37,23 @@ export function spritePixels(role, state) {
     dy = crouch ? 4 : 0,
     training = role === "cadet",
     lover = role === "beloved";
-  // Identical boot contacts for every frame; one boot rises during a walk.
-  r("ink", 4, 19, 4, 5);
-  r("ink", 9, 19, 4, 5);
-  r(training ? "blue" : "shade", 5, 18, 2, 4);
-  r(training ? "blue" : "white", 10, 18, 2, 4);
-  if (state === "walk1") {
-    r("ink", 3, 22, 5, 2);
-    r("ink", 9, 21, 5, 2);
-  } else if (state === "walk2") {
-    r("ink", 4, 21, 4, 2);
-    r("ink", 10, 22, 4, 2);
-  } else {
-    r("ink", 4, 22, 4, 2);
-    r("ink", 9, 22, 5, 2);
+  // Keep the soles centred through every pose and when mirrored. Animate
+  // the knees and the upper parts of the boots above the contact line.
+  const step = state === "walk1" ? -1 : state === "walk2" ? 1 : 0;
+  for (const side of [-1, 1]) {
+    const x = side === -1 ? 3 : 9;
+    const lift = side === step ? 1 : 0;
+    r("ink", x - side + step, 18, 3, 4 - lift);
+    r(
+      training ? "blue" : side === -1 ? "shade" : "white",
+      x + 1 + step,
+      18,
+      2,
+      4 - lift,
+    );
+    r("ink", x, 21 - lift, 4, 2 + lift);
+    r("shade", x, 23, 4, 1);
   }
-  r("shade", 4, 23, 4, 1);
-  r("shade", 9, 23, 5, 1);
   if (!training) {
     r("ink", 1, 11 + dy, 4, 8 - dy);
     r("shade", 2, 12 + dy, 2, 5 - dy);
@@ -75,17 +75,31 @@ export function spritePixels(role, state) {
     r("hair", 5, 8 + dy, 2, 3);
     r("orange", 6, 12 + dy, 5, 1);
   } else {
-    r("ink", 3, 3 + dy, 11, 10);
-    r("white", 4, 3 + dy, 9, 9);
-    r("white", 3, 5 + dy, 11, 5);
-    r("shade", 5, 4 + dy, 8, 7);
-    r("glass", 6, 5 + dy, 7, 5);
-    r(lover ? "orange" : "teal", 7, 5 + dy, 5, 2);
-    r("light", 7, 5 + dy, 2, 1);
-    r("ink", 6, 10 + dy, 7, 1);
-    r("pink", 4, 12 + dy, 9, 2);
-    r("rust", 1, 13 + dy, 4, 2);
-    r("pink", 0, 14 + dy, 3, 1);
+    // Stepped helmet with a curved visor and a reflected pin of light.
+    const suit = lover ? "pink" : "white";
+    r("ink", 4, 1 + dy, 9, 13);
+    r("ink", 2, 3 + dy, 13, 9);
+    r("ink", 1, 5 + dy, 15, 5);
+    r("shade", 3, 4 + dy, 11, 7);
+    r("shade", 4, 9 + dy, 9, 4);
+    r(suit, 4, 3 + dy, 9, 9);
+    r(suit, 5, 2 + dy, 7, 2);
+    r(suit, 3, 5 + dy, 11, 4);
+    r("light", 5, 3 + dy, 5, 1);
+    r("dark", 6, 4 + dy, 8, 7);
+    r("ink", 5, 5 + dy, 10, 5);
+    r("glass", 6, 5 + dy, 8, 4);
+    r(lover ? "orange" : "teal", 7, 5 + dy, 7, 2);
+    r(lover ? "orange" : "teal", 6, 6 + dy, 3, 2);
+    r("white", 7, 5 + dy, 2, 2);
+    r("light", 10, 5 + dy, 1, 1);
+    r("blue", 2, 6 + dy, 2, 4);
+    r("orange", 2, 7 + dy, 1, 2);
+    r("rust", 3, 13 + dy, 10, 2);
+    r("pink", 3, 13 + dy, 10, 1);
+    const tail = ["walk1", "jump", "fall"].includes(state) ? -2 : 1;
+    r("rust", 0, 13 + dy + tail, 4, 2);
+    r("pink", 0, 13 + dy + tail, 3, 1);
   }
   const raised = state === "fall" || state === "wave",
     arm = raised ? 10 : state === "jump" ? 12 : 15 + Math.floor(dy / 2);

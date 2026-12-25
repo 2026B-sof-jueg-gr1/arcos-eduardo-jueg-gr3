@@ -33,11 +33,12 @@ test("25 varied training ascents are reachable with real walking and charged jum
   assert.equal(t.ground, 3240);
   const a = new Astronaut(t);
   for (let i = 1; i < t.platforms.length; i++) {
-    const p = t.platforms[i], edge=t.routePlans.left[i-1];
-    let n=0;
-    while(Math.abs(edge.x-a.x)>.65&&n++<250)
-      a.step({ left: edge.x<a.x, right: edge.x>a.x });
-    assert.ok(n<250);
+    const p = t.platforms[i],
+      edge = t.routePlans.left[i - 1];
+    let n = 0;
+    while (Math.abs(edge.x - a.x) > 0.65 && n++ < 250)
+      a.step({ left: edge.x < a.x, right: edge.x > a.x });
+    assert.ok(n < 250);
     jump(a, edge.ticks, edge.dir);
     finish(a);
     assert.equal(a.platformId, p.id, `training jump ${i}`);
@@ -110,30 +111,56 @@ test("walking off an edge falls continuously without a respawn", () => {
   assert.ok(a.grounded);
   assert.equal(a.y, 500);
 });
-test("1000 seeds validate both routes through varied solid terrain, 240000 jumps", () => {
+test("1000 seeds validate both primary paths and a connected branch graph", () => {
   for (let i = 0; i < 1000; i++) {
     const level = generateCampaign(String(i));
-    assert.equal(level.platforms.length, 211);
+    assert.ok(level.platforms.length > 160);
+    const outgoing = new Set(level.edges.map((e) => e.from));
+    const incoming = new Set(level.edges.map((e) => e.to));
+    assert.equal(outgoing.size, level.platforms.length - 1);
+    assert.equal(incoming.size, level.platforms.length - 1);
+    assert.ok(level.edges.some((e) => e.dir === 0));
+    assert.ok(level.edges.some((e) => e.route === "optional"));
+    assert.ok(level.edges.some((e) => e.route === "cross"));
+    assert.ok(level.platforms.some((p) => p.id && !p.oneWay));
     assert.equal(level.rooms.length, 30);
-    assert.ok(level.walls.length>0);
-    assert.ok(level.walls.every(b=>b.kind==='mass'&&b.parent>0));
-    assert.ok(new Set(level.rooms.map(r=>r.layout)).size>=4);
-    assert.ok(new Set(level.platforms.map(p=>p.shape)).size>=7);
-    assert.ok(new Set(level.platforms.map(p=>p.height)).size>=4);
+    assert.ok(level.walls.length > 0);
+    assert.ok(level.walls.every((b) => b.kind === "mass" && b.parent > 0));
+    const orders = level.zones.map((_, i) => {
+      const order = level.rooms
+        .filter((r) => r.zone === i)
+        .map((r) => r.layout);
+      assert.equal(order[0], "umbral");
+      assert.equal(order.at(-1), "guardián");
+      assert.equal(new Set(order).size, 6);
+      return order.join("/");
+    });
+    assert.equal(new Set(orders).size, level.zones.length);
+    assert.ok(new Set(level.platforms.map((p) => p.shape)).size >= 7);
+    assert.ok(new Set(level.platforms.map((p) => p.height)).size >= 4);
     assert.equal(level.routePlans.left.length, CAMPAIGN_ASCENTS);
     assert.equal(level.routePlans.right.length, CAMPAIGN_ASCENTS);
-    assert.ok(level.ground - level.goal.y > 14000);
+    assert.ok(level.ground - level.goal.y > 13500);
     // Later zones narrow the landing areas without forcing identical ledges.
-    const widths=Array.from({length:5},(_,zone)=>{
-      const ps=level.platforms.filter(p=>p.id&&p.zone===zone);
-      return ps.reduce((sum,p)=>sum+p.width,0)/ps.length;
+    const widths = Array.from({ length: 5 }, (_, zone) => {
+      const ps = level.platforms.filter((p) => p.id && p.zone === zone);
+      return ps.reduce((sum, p) => sum + p.width, 0) / ps.length;
     });
-    assert.ok(widths.every((w,i)=>i===0||w<widths[i-1]));
+    assert.ok(widths.every((w, i) => i === 0 || w < widths[i - 1]));
     for (const p of level.platforms)
       assert.ok(p.x - p.width / 2 >= 0 && p.x + p.width / 2 <= 800);
     for (const room of level.rooms) {
-      assert.equal(room.routes.left.length, 3);
-      assert.equal(room.routes.right.length, 3);
+      assert.ok([2, 3, 4].includes(room.routes.left.length));
+      assert.notDeepEqual(room.routes.left, room.routes.right);
+      for (const row of room.layers) {
+        const ps = row
+          .map((id) => level.platforms[id])
+          .sort((a, b) => a.x - b.x);
+        for (let j = 1; j < ps.length; j++)
+          assert.ok(
+            ps[j].x - ps[j - 1].x > (ps[j].width + ps[j - 1].width) / 2,
+          );
+      }
     }
   }
 });
@@ -152,7 +179,9 @@ test("left, right and mixed routes reach the Moon continuously with no repositio
       let plan = level.routePlans[route];
       if (route === "mixed")
         plan = level.rooms.flatMap((room, i) =>
-          level.routePlans[i % 2 ? "left" : "right"].slice(i * 4, i * 4 + 4),
+          level.routePlans[i % 2 ? "left" : "right"].filter(
+            (e) => level.platforms[e.to].room === room.id,
+          ),
         );
       for (const edge of plan) {
         let n = 0;
@@ -256,4 +285,47 @@ test("all native pixel poses share visible boots on the same bottom row", () => 
     spritePixels("cadet", "idle"),
     spritePixels("astronaut", "idle"),
   );
+});
+
+test("both boot silhouettes match physics in every pose and facing", () => {
+  for (const role of ["cadet", "astronaut"])
+    for (const pose of STATES) {
+      const row = spritePixels(role, pose).at(-1);
+      for (const frame of [row, [...row].reverse()]) {
+        for (const [i, pixel] of frame.entries()) {
+          const width = SPRITE_SIZE.scale;
+          const x = (i + 0.5 - frame.length / 2) * width;
+          assert.equal(footOverlap(0, { x, width }), pixel ? width : 0);
+        }
+      }
+    }
+});
+test("edge contact is symmetric, including a fast diagonal approach, on both kinds of ledge", () => {
+  for (const oneWay of [true, false])
+    for (const side of [-1, 1]) {
+      const l = regressionLevel(),
+        ledge = l.platforms[1];
+      ledge.oneWay = oneWay;
+      const x =
+        ledge.x +
+        side * (ledge.width / 2 + WORLD.feetHalf - WORLD.minFootOverlap);
+      const p = new Astronaut(l, x + side * 2, ledge.y - 8);
+      p.vx = -side * 250;
+      p.vy = 1000;
+      p.step({}, 0.012);
+      // Start just inside the contact threshold instead of relying on an
+      // overlap at the end of the tick.
+      assert.equal(p.grounded, false);
+      const edge = new Astronaut(l, x + side * 1.8, ledge.y - 8);
+      edge.vx = -side * 250;
+      edge.vy = 1000;
+      edge.step({}, 0.012);
+      assert.ok(edge.grounded && edge.landed);
+      assert.equal(edge.y, ledge.y);
+      assert.equal(edge.supportAt(), ledge);
+      edge.step({ left: side < 0, right: side > 0 });
+      assert.equal(edge.grounded, false);
+      assert.equal(new Astronaut(l, x, ledge.y).grounded, true);
+      assert.equal(new Astronaut(l, x + side * 0.01, ledge.y).grounded, false);
+    }
 });

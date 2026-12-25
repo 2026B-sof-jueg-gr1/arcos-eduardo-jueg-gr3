@@ -1,0 +1,39 @@
+{
+  "beacons": ["umbral", "mirador", "guardián"],
+  "upgradeCost": 5,
+  "pulseRadius": 175,
+  "pulseCooldown": 0.48,
+  "drones": {
+    "sonda": {
+      "delay": 1.45,
+      "warn": 0.6,
+      "active": 0.24,
+      "rest": 1.7,
+      "hits": 1,
+      "reach": 34
+    },
+    "vigía": {
+      "delay": 1.15,
+      "warn": 0.55,
+      "active": 0.32,
+      "rest": 1.5,
+      "hits": 2,
+      "reach": 56
+    },
+    "guardián": {
+      "delay": 1.35,
+      "warn": 0.55,
+      "active": 0.32,
+      "rest": 1.4,
+      "hits": 3,
+      "reach": 75
+    }
+  },
+  "letters": [
+    "Dejé una luz en la casa del árbol. ¿La ves?",
+    "En cada nube dibujo tu casco de memoria.",
+    "La radio cruje igual que nuestra primera fogata.",
+    "Ayer conté dos estrellas. Una eras tú.",
+    "Traje dos tazas. El café aún está caliente."
+  ]
+}

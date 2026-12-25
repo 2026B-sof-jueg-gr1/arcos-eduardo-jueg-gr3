@@ -1,3 +1,4 @@
+import { buildRooms, RHYTHM } from "./rooms.js";
 // One simulation shared by the player, the generator and the tests. Units: px, s.
 export const WORLD = Object.freeze({
   width: 800,
@@ -11,7 +12,9 @@ export const WORLD = Object.freeze({
   maxJump: 690,
   playerW: 22,
   playerH: 42,
-  feetHalf: 6,
+  // Two 8 px soles, separated by 4 px. One native pixel must bear weight.
+  feetHalf: 10,
+  soleGap: 4,
   minFootOverlap: 2,
   step: 1 / 120,
   rebound: 0.7,
@@ -132,9 +135,8 @@ export const CAMPAIGN_ZONES = [
     near: 0x17283d,
     stone: 0x4d6a7a,
     top: 0x9bd8cc,
-    width: 158,
+    width: 128,
     rise: [112, 120],
-    charge: [0.9, 1],
     hint: "Carga, apunta y confía. Ella te espera.",
     message: "Veo tu luz desde aquí. Sigue subiendo. — L",
   },
@@ -146,9 +148,8 @@ export const CAMPAIGN_ZONES = [
     near: 0x252e4d,
     stone: 0x627493,
     top: 0xb8c6ed,
-    width: 130,
+    width: 114,
     rise: [120, 130],
-    charge: [0.9, 1],
     hint: "Las nubes no detienen una caída.",
     message: "Las nubes parecen un océano entre nosotros. — L",
   },
@@ -160,11 +161,8 @@ export const CAMPAIGN_ZONES = [
     near: 0x1c2841,
     stone: 0x4c6683,
     top: 0x8edcd8,
-    width: 102,
+    width: 98,
     rise: [126, 140],
-    charge: [0.9, 1],
-    shortRise: [104, 116],
-    shortCharge: [0.82, 0.92],
     hint: "Paneles más pequeños. Elige dónde despegar.",
     message: "He dejado la radio encendida para ti. — L",
   },
@@ -176,11 +174,8 @@ export const CAMPAIGN_ZONES = [
     near: 0x241f37,
     stone: 0x777080,
     top: 0xd4aeae,
-    width: 74,
-    rise: [134, 148],
-    charge: [0.94, 1],
-    shortRise: [98, 110],
-    shortCharge: [0.78, 0.9],
+    width: 82,
+    rise: [130, 142],
     hint: "Ajusta la carga. Cada borde cuenta.",
     message: "No oigo tus pasos, pero sé que estás cerca. — L",
   },
@@ -192,11 +187,8 @@ export const CAMPAIGN_ZONES = [
     near: 0x19223a,
     stone: 0x8589a5,
     top: 0xf2c9a3,
-    width: 46,
-    rise: [140, 154],
-    charge: [0.98, 1],
-    shortRise: [92, 104],
-    shortCharge: [0.76, 0.88],
+    width: 68,
+    rise: [136, 144],
     hint: "Respira. El último tramo pide precisión.",
     message: "No necesitaba un héroe. Solo que llegaras. — L",
   },
@@ -264,6 +256,7 @@ function terrainMasses(platforms) {
         zone: p.zone,
         kind: "mass",
         parent: p.id,
+        oneWay: p.oneWay,
         shape: p.shape,
       });
     }
@@ -295,17 +288,19 @@ const EPS = 1e-7;
 const indexes = new WeakMap();
 const CELL = 128;
 export function footOverlap(x, platform) {
-  return (
-    Math.min(x + WORLD.feetHalf, platform.x + platform.width / 2) -
-    Math.max(x - WORLD.feetHalf, platform.x - platform.width / 2)
-  );
+  const left = platform.x - platform.width / 2,
+    right = left + platform.width;
+  const heel = WORLD.soleGap / 2;
+  const l = Math.min(x - heel, right) - Math.max(x - WORLD.feetHalf, left);
+  const r = Math.min(x + WORLD.feetHalf, right) - Math.max(x + heel, left);
+  return Math.max(0, l) + Math.max(0, r);
 }
 // Geometry is immutable after generation. Cache a vertical broad phase per map.
 function geometryIndex(level) {
   if (indexes.has(level)) return indexes.get(level);
   const solids = [
     ...level.platforms,
-    ...(level.walls ?? []),
+    ...(level.walls ?? []).filter((w) => !w.oneWay),
     { id: -1, x: -20, y: -1000, width: 40, height: level.height + 3000 },
     { id: -2, x: 820, y: -1000, width: 40, height: level.height + 3000 },
   ];
@@ -336,7 +331,18 @@ function geometryIndex(level) {
   return index;
 }
 // Swept AABB in feet coordinates. Top contacts require actual boot support.
+function supports(x, platform) {
+  return footOverlap(x, platform) >= WORLD.minFootOverlap - EPS;
+}
 function sweep(x, y, dx, dy, r) {
+  // Test the boots at the exact instant they cross the top, even if the
+  // body is already overhanging. Ignore decorative tiers under a platform.
+  if (dy > 0 && y <= r.y + EPS && y + dy >= r.y - EPS) {
+    const t = Math.max(0, Math.min(1, (r.y - y) / dy));
+    if (r.kind !== "mass" && supports(x + dx * t, r))
+      return { t, nx: 0, ny: -1, id: r.id, top: r.y };
+  }
+  if (r.oneWay) return null;
   const minX = r.x - r.width / 2 - WORLD.playerW / 2,
     maxX = r.x + r.width / 2 + WORLD.playerW / 2;
   const minY = r.y,
@@ -356,8 +362,7 @@ function sweep(x, y, dx, dy, r) {
   const nx = tx > ty ? -Math.sign(dx) : 0,
     ny = tx > ty ? 0 : -Math.sign(dy),
     t = Math.max(0, entry);
-  if (ny === -1 && footOverlap(x + dx * t, r) < WORLD.minFootOverlap - EPS)
-    return null;
+  if (ny === -1) return null;
   return { t, nx, ny, id: r.id };
 }
 export class Astronaut {
@@ -381,6 +386,7 @@ export class Astronaut {
       bounced: false,
       state: "idle",
       elapsed: 0,
+      dropping: null,
     });
     this.geometry = geometryIndex(level);
     this.solids = this.geometry.solids;
@@ -395,11 +401,21 @@ export class Astronaut {
     for (const p of this.geometry.query(this.y - 0.001, this.y + 0.001))
       if (
         p.id >= 0 &&
+        p.kind !== "mass" &&
         Math.abs(this.y - p.y) < 0.001 &&
-        footOverlap(this.x, p) >= WORLD.minFootOverlap - EPS
+        supports(this.x, p)
       )
         return p;
     return null;
+  }
+  drop() {
+    if (!this.grounded || !this.supportAt()?.oneWay) return;
+    this.cancelCharge();
+    this.dropping = this.platformId;
+    this.grounded = false;
+    this.peak = this.y;
+    this.vx = 0;
+    this.vy = 60;
   }
   cancelCharge() {
     this.charging = false;
@@ -422,6 +438,7 @@ export class Astronaut {
         this.peak = this.y;
       }
     }
+    if (this.grounded && input.drop && this.supportAt()?.oneWay) this.drop();
     const dir = Number(!!input.right) - Number(!!input.left);
     if (this.grounded) {
       // A held press can begin charging on landing. Air time never adds charge.
@@ -434,7 +451,7 @@ export class Astronaut {
         if (input.jump)
           this.charge = Math.min(1, this.charge + (dt * 1000) / WORLD.chargeMs);
         else {
-          this.vx = dir * WORLD.jumpX;
+          this.vx = (input.releaseDir ?? dir) * WORLD.jumpX;
           this.vy = -jumpSpeed(this.charge);
           this.grounded = false;
           this.jumps++;
@@ -456,6 +473,7 @@ export class Astronaut {
         Math.min(this.y, this.y + dy) - WORLD.playerH,
         Math.max(this.y, this.y + dy),
       )) {
+        if (solid.id === this.dropping) continue;
         const hit = sweep(this.x, this.y, dx, dy, solid);
         if (
           hit &&
@@ -479,6 +497,7 @@ export class Astronaut {
       } else {
         this.vy = 0;
         if (first.ny === -1) {
+          this.y = first.top;
           this.landed = !this.grounded;
           this.grounded = true;
           this.platformId = first.id;
@@ -488,6 +507,11 @@ export class Astronaut {
         }
       }
     }
+    if (
+      this.dropping !== null &&
+      this.y > this.level.platforms[this.dropping].y
+    )
+      this.dropping = null;
     if (this.grounded && !this.supportAt()) {
       this.grounded = false;
       this.cancelCharge();
@@ -510,8 +534,9 @@ export class Astronaut {
           : "fall";
   }
 }
-export const ROOMS_PER_ZONE = 6;
-export const CAMPAIGN_ASCENTS = ROOMS_PER_ZONE * 4 * 5;
+export const ROOMS_PER_ZONE = RHYTHM.length;
+export const CAMPAIGN_ASCENTS =
+  RHYTHM.reduce((sum, b) => sum + b.steps, 0) * CAMPAIGN_ZONES.length;
 const flights = new Map();
 function flight(rise, ticks) {
   const key = rise + ":" + ticks;
@@ -535,13 +560,16 @@ function flight(rise, ticks) {
   return result;
 }
 function planJump(level, source, target, route) {
-  const dir = Math.sign(target.x - source.x),
+  const dir =
+      target.oneWay && source.column === target.column
+        ? 0
+        : Math.sign(target.x - source.x),
     rise = source.y - target.y,
     candidates = [];
   const step = Math.min(60, source.width * 0.38);
   for (const offset of [0, -step / 2, step / 2, -step, step]) {
     const launchX = source.x + offset;
-    for (let ticks = 52; ticks <= 96; ticks++) {
+    for (let ticks = 96; ticks >= 42; ticks--) {
       const travel = flight(rise, ticks);
       if (travel === null) continue;
       const error = Math.abs(launchX + dir * travel - target.x);
@@ -549,7 +577,7 @@ function planJump(level, source, target, route) {
         candidates.push({
           launchX,
           ticks,
-          score: error + Math.abs(offset) * 0.2,
+          score: error + Math.abs(offset) * 0.2 + (96 - ticks) * 0.08,
         });
     }
   }
@@ -557,7 +585,9 @@ function planJump(level, source, target, route) {
   for (const c of candidates) {
     const succeeds = (offset) => {
       const pilot = new Astronaut(level, c.launchX + offset, source.y);
-      for (let n = 0; n < c.ticks; n++) pilot.step({ jump: true });
+      if (pilot.platformId !== source.id) return false;
+      pilot.charging = true;
+      pilot.charge = (c.ticks * WORLD.step * 1000) / WORLD.chargeMs;
       pilot.step({ left: dir < 0, right: dir > 0 });
       for (
         let n = 0;
@@ -579,162 +609,54 @@ function planJump(level, source, target, route) {
         route,
       };
   }
-  throw new Error(
+  if (route === "optional") return null;
+  throw new InvalidRoute(
     `Invalid route: ${level.seed}/${source.id}->${target.id} ${JSON.stringify({ source, target, candidates: candidates.length })}`,
   );
 }
-// Six asymmetric chamber patterns. Both complete routes are validated against
-// all stepped solid terrain before a seed is offered to the player.
 export function generateCampaign(seed) {
   seed = String(seed).trim().slice(0, 40) || newSeed();
-  const random = seededRandom(seed);
-  const chambers = [];
-  let total = 0;
-  for (let zone = 0; zone < 5; zone++)
-    for (let room = 0; room < ROOMS_PER_ZONE; room++) {
-      const rules = CAMPAIGN_ZONES[zone],
-        rises = [];
-      for (let step = 0; step < 4; step++) {
-        const range =
-          rules.shortRise && step === 1 ? rules.shortRise : rules.rise;
-        const rise = Math.round(range[0] + random() * (range[1] - range[0]));
-        rises.push(rise);
-        total += rise;
-      }
-      chambers.push({ zone, room, rises });
+  // Reject a whole candidate if even a side pocket cannot be traversed.
+  // Retry deterministically so shared seeds and saved positions stay stable.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const random = seededRandom(attempt ? seed + ":retry:" + attempt : seed);
+    try {
+      return validateCampaign(buildRooms(seed, random, CAMPAIGN_ZONES));
+    } catch (error) {
+      if (!(error instanceof InvalidRoute) || attempt === 4) throw error;
     }
-  const ground = total + 480,
-    platforms = [
-      {
-        id: 0,
-        x: 400,
-        y: ground,
-        width: 800,
-        height: 60,
-        shape: "cliff",
-        zone: 0,
-        kind: "ground",
-      },
-    ],
-    rooms = [],
-    zoneStarts = [];
-  let base = ground,
-    source = platforms[0];
-  for (const chamber of chambers) {
-    const { zone, room, rises } = chamber,
-      rules = CAMPAIGN_ZONES[zone];
-    if (room === 0) zoneStarts.push({ zone, y: base });
-    // Asymmetric chambers vary launch distances, materials and resting ledges.
-    const layouts = [
-      [150, 310, 160],
-      [175, 320, 155],
-      [155, 300, 170],
-      [165, 310, 165],
-      [180, 325, 175],
-      [160, 300, 155],
-    ];
-    const layout =
-      (room + zone * 2 + Math.floor(random() * 3)) % layouts.length;
-    const hubX = [390, 410, 395, 405, 400, 410][(room + zone) % 6];
-    const routes = { left: [], right: [] },
-      ys = [];
-    let yy = base;
-    for (const rise of rises) {
-      yy -= rise;
-      ys.push(yy);
-    }
-    const target = {
-      id: 0,
-      x: hubX,
-      y: ys[3],
-      width: rules.width + 24,
-      height: 26,
-      shape: zone === 2 ? "ruin" : zone === 4 ? "shard" : "terrace",
-      zone,
-      kind: "hub",
-      room: rooms.length,
-    };
-    for (const route of ["left", "right"]) {
-      const side = route === "left" ? -1 : 1;
-      const offsets = layouts[(layout + (side > 0 ? 2 : 0)) % layouts.length];
-      const xs = [
-        source.x + side * offsets[0],
-        400 + side * Math.max(zone >= 2 ? 315 : 0, offsets[1]),
-        hubX + side * offsets[2],
-      ];
-      for (let step = 0; step < 3; step++) {
-        const p = {
-          id: platforms.length,
-          x: Math.max(
-            rules.width / 2 + 8,
-            Math.min(792 - rules.width / 2, xs[step]),
-          ),
-          y:
-            ys[step] +
-            (zone >= 2
-              ? Math.floor(random() * 7) - 3
-              : Math.floor(random() * 15) - 7),
-          width:
-            rules.width - Math.floor(random() * 13) + (step === 1 ? 10 : 0),
-          height: step === 1 && zone < 2 ? 12 : 20 + (layout % 3) * 4,
-          shape:
-            zone === 0
-              ? ["shelf", "branch", "cliff"][step]
-              : zone === 1
-                ? ["bough", "branch", "shelf"][step]
-                : zone === 2
-                  ? ["ruin", "panel", "arch"][step]
-                  : zone === 3
-                    ? ["shard", "shelf", "cliff"][step]
-                    : ["cliff", "shard", "ruin"][step],
-          zone,
-          kind: "ledge",
-          route,
-          room: rooms.length,
-        };
-        platforms.push(p);
-        routes[route].push(p.id);
-      }
-    }
-    target.id = platforms.length;
-    platforms.push(target);
-    const current = {
-      id: rooms.length,
-      zone,
-      entry: source.id,
-      exit: target.id,
-      routes,
-      layout,
-    };
-    rooms.push(current);
-    source = target;
-    base = target.y;
   }
-  const level = {
-    kind: "campaign",
-    revision: 4,
-    seed,
-    height: ground + 64,
-    ground,
-    spawn: 400,
-    zones: CAMPAIGN_ZONES,
-    platforms,
-    walls: terrainMasses(platforms),
-    rooms,
-    zoneStarts,
-    goal: platforms.at(-1),
-    routePlans: { left: [], right: [] },
+}
+class InvalidRoute extends Error {}
+function validateCampaign(level) {
+  const { platforms, rooms, routePlans } = level;
+  level.walls = terrainMasses(platforms);
+  const edges = new Map();
+  const connect = (from, to, route) => {
+    const key = from + "/" + to;
+    if (!edges.has(key)) {
+      const e = planJump(level, platforms[from], platforms[to], route);
+      if (e) edges.set(key, e);
+    }
+    return edges.get(key);
   };
-  for (const room of rooms)
+  for (const room of rooms) {
     for (const route of ["left", "right"]) {
-      let from = platforms[room.entry];
-      for (const id of [...room.routes[route], room.exit]) {
-        const target = platforms[id],
-          edge = planJump(level, from, target, route);
-        level.routePlans[route].push(edge);
-        from = target;
+      let from = room.entry;
+      for (const to of [...room.routes[route], room.exit]) {
+        routePlans[route].push(connect(from, to, route));
+        from = to;
       }
     }
+    if (room.quick > 0) {
+      for (const from of room.layers[room.quick - 1])
+        for (const to of room.layers[room.quick + 1])
+          connect(from, to, "optional");
+    }
+  }
+  for (const [from, to] of level.links) connect(from, to, "cross");
+  level.edges = [...edges.values()];
+  delete level.links;
   return level;
 }
 export function readBest(storage, key = "cima.training.best.v4") {
@@ -753,7 +675,7 @@ export function writeBest(storage, ms, key = "cima.training.best.v4") {
   }
 }
 export function campaignBestKey(seed) {
-  return `cima.moon.best.v4.${seed}`;
+  return `cima.moon.best.v5.${seed}`;
 }
 export function readUnlock(storage) {
   try {
